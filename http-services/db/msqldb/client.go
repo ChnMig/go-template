@@ -2,6 +2,7 @@ package msqldb
 
 import (
 	"errors"
+	"fmt"
 	stdlog "log"
 	"strings"
 	"sync"
@@ -87,6 +88,11 @@ func Init() error {
 	if err != nil {
 		zap.L().Error("get mysql sql.DB failed", zap.Error(err))
 		return err
+	}
+
+	if err := database.Use(QueryTimingPlugin{}); err != nil {
+		_ = sqlDB.Close()
+		return fmt.Errorf("register query timing plugin: %w", err)
 	}
 
 	sqlDB.SetMaxIdleConns(25)

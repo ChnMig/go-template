@@ -11,6 +11,7 @@ Gin API layer. Owns engine initialization, global middleware order, versioned ro
 
 | 更新时间 | 更新内容（概述） | 对应详细章节 |
 | --- | --- | --- |
+| 2026-12-28 | 补充可选请求数据库统计的挂载位置和上下文传递要求。 | [中间件](#middleware-contract)、[统计说明](../README.md#请求数据库统计) |
 | 2026-11-15 | 增加严格 JSON、JWT 校验及接口错误和契约同步要求；核对 CORS 原有行为与测试。 | [MIDDLEWARE CONTRACT](#middleware-contract)、[RESPONSE CONTRACT](#response-contract) |
 
 ## WHERE TO LOOK
@@ -50,6 +51,7 @@ Gin Logger / middleware.Recovery -> TraceID -> optional IPRateLimit -> SecurityH
 - `gin.New` installs `gin.Logger()` and `middleware.Recovery()`; panic 日志包含请求上下文和堆栈，保持 HTTP 500 与断连处理。
 - `TraceID` runs before rate limiting and business handlers, writes the ID to Gin and standard contexts, and uses `http.request.started/completed` with the `status` field.
 - `TraceID` 安装被动 `CaptureRequestBody`；参数绑定失败通过 `log.WithRequest` 回退原始请求体，不提前读取、不脱敏，日志文本上限 64 KiB。
+- 按需在已安装 `TraceID` 的路由组挂载 `DatabaseQueries()`，放在需要统计的鉴权和业务处理之前。沿调用链传递 `c.Request.Context()`，不得因统计结果改变响应或拦截请求。
 - Global rate limit is config-driven: `config.EnableRateLimit`, `GlobalRateLimit`, `GlobalRateBurst`.
 - `BodySizeLimit` is config-driven via parsed `config.MaxBodySize`.
 - Shutdown must call `middleware.CleanupAllLimiters()` from `main.go`.

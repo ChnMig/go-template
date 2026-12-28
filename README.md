@@ -15,9 +15,13 @@ go-template 的目标是**提高开发效率，而不是极致简化**。😉
 
 | 更新时间 | 更新内容（概述） | 对应详细章节 |
 | --- | --- | --- |
+| 2026-12-28 | 增加 Bug 索引、可选的请求数据库统计和并行验收。 | [开发规范与文档](#开发规范与文档)、[并行验收](http-services/README.md#测试说明) |
 | 2026-11-15 | 明确脚手架边界，补充严格校验、日志和文档规范入口，并校正配置与验证说明。 | [开发规范与文档](#开发规范与文档)、[日志说明：接口内 zap 使用约定（Logging）](#日志说明接口内-zap-使用约定logging)、[测试（Testing）](#测试testing) |
 
 ## 开发规范与文档
+
+- [Bug 处理记录](http-services/docs/bug/README.md)提供问题索引、根因与回归验证模板。
+- [请求数据库统计](http-services/README.md#请求数据库统计)可按路由组启用，用于排查重复查询和耗时。
 
 - [HTTP Services 使用与开发规范](http-services/README.md)：参数校验、JWT、错误、日志、接口契约和公共 ID 复用。
 - [文档规范与导航](http-services/docs/README.md)：按实际版本区分页面、数据库、后端与接口说明，系统间协议独立维护；字段、错误、示例及更新记录要求。
@@ -290,6 +294,8 @@ make test-coverage
 ```
 
 `make test` 默认带 race、随机顺序并禁用测试结果缓存；`make verify` 执行静态检查、race 测试、临时构建与依赖校验，不修改源码。纯文档变更检查链接、锚点及示例。
+
+可在 `http-services/` 下运行 `make verify-parallel`，并发执行静态检查、全量竞态测试和临时构建，全部通过后校验依赖。[并发参数与测试范围](http-services/README.md#测试说明)
 
 当前已覆盖的主要测试包括：
 - JWT 鉴权与 Token 处理

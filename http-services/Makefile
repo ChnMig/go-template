@@ -2,7 +2,7 @@ SHELL := /bin/bash
 export GOTOOLCHAIN := go1.25.5
 export GOFLAGS ?= -mod=readonly
 
-.PHONY: help build build-local build-cross build-check run dev migrate clean clean-dist version test test-race test-coverage test-integration fmt lint verify
+.PHONY: help build build-local build-cross build-check run dev migrate clean clean-dist version test test-parallel test-race test-coverage test-integration fmt lint verify verify-parallel
 
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 BUILD_TIME := $(shell date -u '+%Y-%m-%d_%H:%M:%S')
@@ -83,8 +83,15 @@ version: ## 显示版本信息
 	@echo "Build Time: $(BUILD_TIME)"
 	@echo "Git Commit: $(GIT_COMMIT)"
 
+TEST_PACKAGES ?= 10
+TEST_TIMEOUT ?= 30m
+TEST_FLAGS := -race -shuffle=on -count=1
+
 test: ## 使用 race detector 与随机顺序运行全量测试
-	@go test -race -shuffle=on -count=1 ./...
+	@go test $(TEST_FLAGS) ./...
+
+test-parallel: ## 并发运行全部包，可用 TEST_PACKAGES 和 TEST_TIMEOUT 调整并发和超时
+	@go test $(TEST_FLAGS) -p "$(TEST_PACKAGES)" -timeout "$(TEST_TIMEOUT)" ./...
 
 test-race: test ## test 的兼容别名
 
@@ -102,6 +109,10 @@ lint: ## 运行 go vet
 	@go vet ./...
 
 verify: lint test build-check ## 验证代码、测试和构建且不保留构建产物
+	@go mod verify
+
+verify-parallel: ## 并发执行静态检查、全量竞态测试和临时构建，再校验依赖
+	@$(MAKE) -j3 lint test-parallel build-check
 	@go mod verify
 
 .DEFAULT_GOAL := help
