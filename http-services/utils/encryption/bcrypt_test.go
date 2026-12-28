@@ -5,6 +5,7 @@ import (
 )
 
 func TestHashPasswordWithBcrypt(t *testing.T) {
+	t.Parallel()
 	password := "test-password-123"
 
 	// 测试哈希生成
@@ -29,6 +30,7 @@ func TestHashPasswordWithBcrypt(t *testing.T) {
 }
 
 func TestVerifyBcryptPassword(t *testing.T) {
+	t.Parallel()
 	password := "correct-password"
 	wrongPassword := "wrong-password"
 
@@ -103,6 +105,7 @@ func TestIsBcryptHash(t *testing.T) {
 }
 
 func TestHashPasswordConsistency(t *testing.T) {
+	t.Parallel()
 	password := "same-password"
 
 	// 生成两次哈希

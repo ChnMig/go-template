@@ -8,6 +8,7 @@ Gin + Viper + Zap 的 HTTP API 服务模板。仓库是单 Go module：`http-ser
 
 | 更新时间 | 更新内容（概述） | 对应详细章节 |
 | --- | --- | --- |
+| 2026-12-28 | 统一 Bug 记录要求，补充请求数据库统计和并行测试约定。 | [Bug 记录](docs/bug/README.md#workflow)、[统计说明](README.md#请求数据库统计)、[测试](#tests) |
 | 2026-11-15 | 明确通用文档目录使用 .gitkeep 预置，业务文档仍按需编写。 | [CONVENTIONS](#conventions)、[文档目录职责](docs/README.md#目录职责) |
 | 2026-11-15 | 补充通用组件反哺边界、严格校验及开发和文档约束。 | [CONVENTIONS](#conventions)、[文档规范](docs/README.md) |
 
@@ -66,6 +67,8 @@ http-services/
 
 ## CONVENTIONS
 
+- **每次处理 Bug 都要维护记录。** 排查前按模块、报错或症状查阅 [历史记录](docs/bug/README.md)。交付前由本次处理者按[模板](docs/bug/README.md#template)在 `docs/bug/` 新建或更新记录并登记索引，写清触发条件、影响、根因与依据、处理方式、验证结果和防复发措施。能自动化复现的，随修复补齐回归用例。未定位或未验证的，注明剩余风险和下一步。同一问题复发时在原记录追加本次分析，说明原有防护遗漏了什么。
+
 - 模板只提供健康检查和通用基础设施；反哺内容必须能脱离业务表、枚举、角色及配置独立使用和测试，不内置订单、金额结算、供应商协议或业务后台任务，不增加业务强依赖。
 - 维护规范与使用说明放 README、就近 AGENTS.md 和 docs；文档目录、完整接口要求、更新记录与校验见 `docs/README.md`，新建或修改文档均维护自身更新记录及必要导航。
 - `docs/feat`、`docs/update`、`docs/prd`、`docs/share`、`docs/origin` 作为通用目录骨架预置，空目录以 `.gitkeep` 纳入 Git；实际版本、接入面和业务文档按需创建，目录占位不引入业务实现。
@@ -74,6 +77,7 @@ http-services/
 - 接口响应须说明具体失败字段、条件或处理环节，底层原始错误留日志，不透传 SQL、堆栈或内部结构体；API 通过 `errors.Is` 映射领域错误。
 - 解析入参、外部响应、回调或消息失败时保留对应原始数据和具体错误。请求采集器只保留已读取内容且文本限 64 KiB，截断和未读完必须标明；有完整诊断要求时由实际解析处在输入大小和耗时预算内留存全文，不重复消费 Body 或重发上游请求。
 - 关注查询和外部调用次数及耗时，不得为提速擅自改变同步／异步契约。同步成功必须满足接口承诺的完成条件；上游受理、任务提交、超时未知均不能冒充成功，重试沿用原幂等标识。
+- 排查重复查询时按需启用[请求数据库统计](README.md#请求数据库统计)，从中间件到数据库传递原请求上下文。对照单条和整页数据检查查询次数、行数与耗时，区分 GORM 回调、实际数据库往返和事务控制。
 - 数据库锁需有明确并发风险及最小持锁范围，不持数据库锁调用外部。复用已有配置、日志、响应、ID 和并发工具；业务编号由真实项目的公共入口封装 `utils/id`，不在各模块临时拼接发号，不在模板新增业务单号模型。
 - 启动顺序不可调换：运行模式必须在初始化 logger 前设置；logger 初始化后再启动配置热重载。
 - 配置文件名固定为 `config.yaml`，查找顺序：工作目录、`/etc/http-services/`。
@@ -123,10 +127,12 @@ make run
 make dev
 make migrate
 make test
+make test-parallel
 make test-race
 make fmt
 make lint
 make verify
+make verify-parallel
 make clean
 make clean-dist
 make version
@@ -142,6 +148,8 @@ Command internals:
 - Cross build outputs archives to `dist/`; Windows uses zip when available, others use tar.gz.
 
 ## TESTS
+
+- `make test-parallel` 运行所有包，`make verify-parallel` 还并发执行静态检查与临时构建，最后校验依赖。两者保留竞态检测、乱序和每次重跑。只对相互独立的用例使用 `t.Parallel()`，涉及进程级配置、工作目录或全局替换的测试保持隔离。
 
 - Package-local tests dominate; no central test helper package, no `TestMain`, no `testdata/`.
 - API tests use `gin.SetMode(gin.TestMode)` + `httptest` and assert both HTTP 200 and JSON body contract.

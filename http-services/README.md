@@ -4,12 +4,13 @@
 
 模板默认只提供健康检查与通用基础设施。业务表、状态机、后台任务和对接协议由使用模板的项目按需实现；反哺模板的代码须能脱离业务模型、枚举和配置独立使用及测试。
 
-文档入口：[文档规范与导航](docs/README.md) · [HTTP 请求日志排查](docs/troubleshooting/request-logging.md)。
+文档入口：[文档规范与导航](docs/README.md) · [Bug 处理记录](docs/bug/README.md) · [HTTP 请求日志排查](docs/troubleshooting/request-logging.md)。
 
 ## 更新记录
 
 | 更新时间 | 更新内容（概述） | 对应详细章节 |
 | --- | --- | --- |
+| 2026-12-28 | 增加 Bug 记录模板、按请求汇总的 GORM 统计与并行验收命令。 | [Bug 处理记录](docs/bug/README.md#workflow)、[请求数据库统计](#请求数据库统计)、[测试说明](#测试说明) |
 | 2026-11-15 | 补齐文档目录骨架与 .gitkeep 占位规则。 | [推荐代码分层](#推荐代码分层)、[文档目录职责](docs/README.md#目录职责) |
 | 2026-11-15 | 加固 JWT 校验，增加可选严格 JSON 绑定；补充接口、日志、公共 ID 和文档规范，并校正验证命令说明。 | [开发规范](#开发规范)、[日志记录要求](#日志记录要求)、[测试说明](#测试说明)、[文档规范](docs/README.md) |
 
@@ -996,9 +997,20 @@ username := data["username"].(string)
 - 业务编号复用 `utils/id` 的 ID 生成能力；真实项目如需订单号等带业务含义的格式，在自己的 `common/` 定义公共入口，集中维护长度及前缀，不能在各模块拼接时间戳、随机数或自增 ID。重试沿用原编号，外部系统编号按协议保存。模板不内置任何订单或资金模型。
 - 新能力先检查已有配置、日志、响应、ID 和并发组件。通用 helper 返回原始错误及必要上下文，由调用边界记录日志；不引入特定业务的凭据、表、枚举或后台任务。
 
+#### 请求数据库统计
+
+排查列表查询随数据量增长的问题时，可在 `api/router.go` 创建 `apiGroup` 后、调用 `app.RegisterRoutes` 前加入 `apiGroup.Use(middleware.DatabaseQueries())`。也可只挂到需要排查的子路由组。放在 `TraceID` 之后、鉴权之前可覆盖鉴权阶段。默认路由未启用此中间件。
+
+- `msqldb.Client()` 初始化时已注册 `QueryTimingPlugin`。独立创建的 GORM 客户端需在初始化时调用 `db.Use(msqldb.QueryTimingPlugin{})` 并处理错误。只为带统计上下文的操作计时。
+- 将 `c.Request.Context()` 经领域层传给 `db.WithContext(ctx)`。可用 `ctx = msqldb.WithQueryTimingStage(ctx, "lookup")` 标记阶段，使用固定名称。需要单独测量一段调用时，用 `ctx, timing := msqldb.WithQueryTiming(ctx)` 创建子范围，调用后读取 `timing.Snapshot()`。父范围也会汇总，避免重复相加。
+- 启用 Info 日志且观察到操作时，每个请求记录一条 `http.database.queries`，包含路由、请求耗时、响应大小、读写及其他操作次数、累计耗时、影响行数、错误数和按阶段、表、操作分组的明细。用 `trace_id` 关联请求。统计日志不附加 SQL 正文或参数，原有 GORM 日志策略保持不变。
+- `sql_count` 统计 GORM 操作回调，排除 DryRun 和全表写保护拦截。直接使用 `database/sql` 的操作、事务开始与提交或回滚需另行核对。`sql_ms` 累加回调耗时，并发时可能超过请求耗时。`Row` 返回后的扫描和错误不在回调内。行数采用驱动或 GORM 报告的结果，数据库扫描量需另看执行计划。
+
 ### 8. 文档交付
 
 按实际版本与受众维护页面说明、数据库设计、后端规则和接口文档，接口调用方应能独立完成接入；系统间协议单列在 `share/`。字段、嵌套 DTO、错误和示例需完整，文档变更维护更新记录及导航。目录与检查要求见 [文档规范与导航](docs/README.md)。
+
+每次处理 Bug 先查[问题索引](docs/bug/README.md#bug-index)，交付前更新对应记录和索引。写清根因依据、修复方式、回归结果与防复发措施。复发时沿用原文件，保留历史。
 
 ## 日志管理
 
@@ -1101,10 +1113,15 @@ make version   # 显示版本信息
 make test      # 运行测试
 make test-race # 使用 race detector 与随机顺序运行测试
 make test-coverage # 按需生成覆盖率报告
+make test-parallel # 可调包并发和超时的全量竞态测试
+make verify-parallel # 并发静态检查、全量竞态测试和临时构建，最后校验依赖
 make verify    # 静态检查、race 测试、临时构建和依赖校验，不修改源码
 ```
 
 ### 测试说明
+
+- `make test-parallel` 同样对 `./...` 使用 `-race -shuffle=on -count=1`。默认包并发上限为 10，每个测试二进制超时为 30 分钟。可用 `make test-parallel TEST_PACKAGES=4 TEST_TIMEOUT=15m` 调整。只有不共享可变状态的用例才使用 `t.Parallel()`。
+- `make verify-parallel` 同时运行 `lint`、`test-parallel` 和 `build-check`，三项都成功后执行 `go mod verify`。任一失败会返回非零退出码。资源有限时可用原有 `make verify` 依次执行各项检查。两种验收都不运行需要额外环境的 `make test-integration`。
 
 - `make test` 和 `make test-race` 均使用 `-race -shuffle=on -count=1` 检查数据竞争和测试顺序依赖，不生成覆盖率文件。
 - `make test-coverage` 单独生成 `coverage.out` 并打印覆盖率。
