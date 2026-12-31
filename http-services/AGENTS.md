@@ -8,6 +8,7 @@ Gin + Viper + Zap 的 HTTP API 服务模板。仓库是单 Go module：`http-ser
 
 | 更新时间 | 更新内容（概述） | 对应详细章节 |
 | --- | --- | --- |
+| 2026-12-31 | 增加业务模块文档规范，分开记录版本改动和跨版本流程。 | [维护规则](docs/modules/README.md#workflow) · [模块模板](docs/modules/README.md#template) |
 | 2026-12-28 | 统一 Bug 记录要求，补充请求数据库统计和并行测试约定。 | [Bug 记录](docs/bug/README.md#workflow)、[统计说明](README.md#请求数据库统计)、[测试](#tests) |
 | 2026-11-15 | 明确通用文档目录使用 .gitkeep 预置，业务文档仍按需编写。 | [CONVENTIONS](#conventions)、[文档目录职责](docs/README.md#目录职责) |
 | 2026-11-15 | 补充通用组件反哺边界、严格校验及开发和文档约束。 | [CONVENTIONS](#conventions)、[文档规范](docs/README.md) |
@@ -66,6 +67,8 @@ http-services/
 | `rdb.GetClient` | func | `db/rdb/client.go` | 懒初始化 Redis client |
 
 ## CONVENTIONS
+
+- **按版本记录改动，按业务模块维护现状。** 先把改动写入实际所属的 `docs/feat/<版本>/`，复用历史接口也不回写旧版。再同步 `docs/modules/<模块名>.md` 的当前流程、异常恢复和按 feat 划分的改造表，逐项标明影响、是否仍生效及版本章节。并行分支合并时按实际代码核对，保留被替代和回滚记录。 见[维护规则与模板](docs/modules/README.md#workflow)。模板仓库本身只维护通用写法。
 
 - **每次处理 Bug 都要维护记录。** 排查前按模块、报错或症状查阅 [历史记录](docs/bug/README.md)。交付前由本次处理者按[模板](docs/bug/README.md#template)在 `docs/bug/` 新建或更新记录并登记索引，写清触发条件、影响、根因与依据、处理方式、验证结果和防复发措施。能自动化复现的，随修复补齐回归用例。未定位或未验证的，注明剩余风险和下一步。同一问题复发时在原记录追加本次分析，说明原有防护遗漏了什么。
 

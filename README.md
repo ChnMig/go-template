@@ -15,10 +15,13 @@ go-template 的目标是**提高开发效率，而不是极致简化**。😉
 
 | 更新时间 | 更新内容（概述） | 对应详细章节 |
 | --- | --- | --- |
+| 2026-12-31 | 增加业务模块文档规范，分开记录版本改动和跨版本流程。 | [维护规则](http-services/docs/modules/README.md#workflow) · [模块模板](http-services/docs/modules/README.md#template) |
 | 2026-12-28 | 增加 Bug 索引、可选的请求数据库统计和并行验收。 | [开发规范与文档](#开发规范与文档)、[并行验收](http-services/README.md#测试说明) |
 | 2026-11-15 | 明确脚手架边界，补充严格校验、日志和文档规范入口，并校正配置与验证说明。 | [开发规范与文档](#开发规范与文档)、[日志说明：接口内 zap 使用约定（Logging）](#日志说明接口内-zap-使用约定logging)、[测试（Testing）](#测试testing) |
 
 ## 开发规范与文档
+
+- [业务模块文档](http-services/docs/modules/README.md)提供按版本记录改动、按模块维护当前流程的规则与编写模板。
 
 - [Bug 处理记录](http-services/docs/bug/README.md)提供问题索引、根因与回归验证模板。
 - [请求数据库统计](http-services/README.md#请求数据库统计)可按路由组启用，用于排查重复查询和耗时。
